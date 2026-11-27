@@ -1,0 +1,280 @@
+note SPDX-License-Identifier: Apache-2.0
+note omega-match CLI benchmark & determinism entry point (appended to om/core.om)
+
+text t_hdr "OMEGA_MATCH_V1 engine=om2_seeded\n"
+text t_clk "CLOCK_FLOOR_NS="
+text t_mode_fast "MODE=FAST_PURE_MATCH"
+text t_mode_proof "MODE=PROOF_SHA256_CHAIN"
+text t_ord " orders="
+text t_tot " total_ns="
+text t_avg " mean_ns="
+text t_ops " ops_sec="
+text t_b64 " b64_p50_ns="
+text t_b64p99 " b64_p99_ns="
+text t_b64p999 " b64_p999_ns="
+text t_b64max " b64_max_ns="
+text t_r1 " raw1_p50_ns="
+text t_r1p99 " raw1_p99_ns="
+text t_r1p999 " raw1_p999_ns="
+text t_r1max " raw1_max_ns="
+text t_fills " fills="
+text t_vol " vol="
+text t_notl " notional="
+text t_acc " acc="
+text t_rej " rej="
+text t_cxl " cxl_ok="
+text t_cmiss " cxl_miss="
+text t_bb " best_bid="
+text t_ba " best_ask="
+text t_tdig " trade_digest="
+text t_ochain " order_chain_sha256="
+text t_settle " settle_root_sha256="
+text t_cons " conserve_rc="
+text t_bft_hdr "BFT_3OF4"
+text t_bft_clean " clean_quorum="
+text t_bft_byz1 " byz1_quorum="
+text t_bft_byz2 " byz2_quorum="
+text t_bft_ok " status=PASS\n"
+text t_bft_fail " status=FAIL\n"
+text t_trial "TRIAL="
+
+fn ob_txt s view uchar * to void
+n = len s
+for i ulong n bound 4096
+ob_putc get s i
+end
+end
+
+fn run_batch64_lat n ulong proof_flag ulong to void
+eng_reset add n 16
+put mask_slab 143 proof_flag
+lat_reset
+nb = div n 64
+for b ulong nb bound 4000
+t0 = monons
+wk_exec_64 mul b 64
+t1 = monons
+dt = sub t1 t0
+if lt dt 0
+dt = 0
+end
+lat_add div ulong dt 64
+end
+end
+
+fn run_raw1_lat n ulong proof_flag ulong to void
+eng_reset add n 16
+put mask_slab 143 proof_flag
+lat_reset
+for i ulong n bound 200000
+t0 = monons
+wk_exec_idx i
+t1 = monons
+dt = sub t1 t0
+if lt dt 0
+dt = 0
+end
+lat_add ulong dt
+end
+end
+
+fn print_summary n ulong proof_flag ulong best_ns ulong to void
+if eq proof_flag 0
+ob_txt t_mode_fast
+else
+ob_txt t_mode_proof
+end
+ob_txt t_ord
+ob_u64 n
+ob_txt t_tot
+ob_u64 best_ns
+ob_txt t_avg
+ob_u64 div best_ns n
+ob_txt t_ops
+if gt best_ns 0
+ob_u64 div mul n 1000000000 best_ns
+else
+ob_u64 0
+end
+ob_nl
+
+ob_txt t_fills
+ob_u64 get mask_slab 133
+ob_txt t_vol
+ob_u64 get mask_slab 134
+ob_txt t_notl
+ob_u64 get mask_slab 135
+ob_txt t_acc
+ob_u64 get mask_slab 139
+ob_txt t_rej
+ob_u64 get mask_slab 140
+ob_txt t_cxl
+ob_u64 get mask_slab 141
+ob_txt t_cmiss
+ob_u64 get mask_slab 142
+ob_txt t_bb
+ob_u64 get mask_slab 130
+ob_txt t_ba
+ob_u64 get mask_slab 131
+ob_nl
+
+ob_txt t_tdig
+ob_hex64 get mask_slab 137
+ob_hex64 get mask_slab 136
+ob_txt t_cons
+crc = eng_check_conserve
+ob_i64 long crc
+ob_nl
+
+ob_txt t_ochain
+ob_sha_cur
+ob_nl
+
+eng_settle_hash
+ob_txt t_settle
+ob_sha_cur
+ob_nl
+end
+
+fn bench_mode n ulong proof_flag ulong trials ulong to void
+note Warmup run
+wk_run n proof_flag
+best_ns = ulong 0xffffffffffffffff
+for tr ulong trials bound 32
+eng_reset add n 16
+t0 = monons
+wk_exec n proof_flag
+t1 = monons
+dt = ulong sub t1 t0
+if lt dt best_ns
+best_ns = dt
+end
+ob_txt t_trial
+ob_u64 tr
+ob_sp
+ob_u64 dt
+ob_nl
+end
+print_summary n proof_flag best_ns
+
+run_batch64_lat n proof_flag
+ob_txt t_b64
+ob_u64 lat_pct 500 1000
+ob_txt t_b64p99
+ob_u64 lat_pct 990 1000
+ob_txt t_b64p999
+ob_u64 lat_pct 999 1000
+ob_txt t_b64max
+ob_u64 get lat_meta 1
+ob_nl
+
+run_raw1_lat n proof_flag
+ob_txt t_r1
+ob_u64 lat_pct 500 1000
+ob_txt t_r1p99
+ob_u64 lat_pct 990 1000
+ob_txt t_r1p999
+ob_u64 lat_pct 999 1000
+ob_txt t_r1max
+ob_u64 get lat_meta 1
+ob_nl
+end
+
+fn run_bft_demo n ulong to int
+note Scenario 1: 4 honest replicas -> 4-of-4 consensus
+for r ulong 4
+wk_run n 1
+bft_save_rep r
+end
+q_clean = bft_quorum_size
+
+note Scenario 2: Replica 3 suffers front-running order swap (orders 100 <-> 101) -> 3-of-4 quorum survives
+for r ulong 3
+wk_run n 1
+bft_save_rep r
+end
+wk_swap_adj 100
+wk_run n 1
+bft_save_rep 3
+wk_swap_adj 100
+q_byz1 = bft_quorum_size
+
+note Scenario 3: 2 Byzantine replicas (different reorderings) -> max cluster 2 < 3 -> QUORUM_HALT
+for r ulong 2
+wk_run n 1
+bft_save_rep r
+end
+wk_swap_adj 100
+wk_run n 1
+bft_save_rep 2
+wk_swap_adj 100
+wk_swap_adj 200
+wk_run n 1
+bft_save_rep 3
+wk_swap_adj 200
+q_byz2 = bft_quorum_size
+
+ob_txt t_bft_hdr
+ob_txt t_bft_clean
+ob_u64 q_clean
+ob_txt t_bft_byz1
+ob_u64 q_byz1
+ob_txt t_bft_byz2
+ob_u64 q_byz2
+if eq q_clean 4
+if eq q_byz1 3
+if lt q_byz2 3
+ob_txt t_bft_ok
+ret 0
+end
+end
+end
+ob_txt t_bft_fail
+ret 1
+end
+
+fn main to int
+n = ulong 100000
+seed = ulong 0x4f4d454741323032
+digest_only = ulong 0
+ab = new uchar 32 0
+ac = argcnt
+if gt ac 1
+al = argread 1 ab 0 32
+if gt al 0
+if eq get ab 0 100
+digest_only = 1
+end
+end
+end
+
+ob_txt t_hdr
+wk_gen n seed
+
+if eq digest_only 1
+eng_reset add n 16
+t0 = monons
+wk_exec n 1
+t1 = monons
+print_summary n 1 ulong sub t1 t0
+ret eng_check_conserve
+end
+
+note Calibrate monons timer syscall overhead
+t0 = monons
+acc = long 0
+for i ulong 10000
+tc = monons
+acc = add acc and tc 1
+end
+t1 = monons
+ob_txt t_clk
+ob_u64 div ulong sub t1 t0 10000
+ob_nl
+
+bench_mode n 0 7
+bench_mode n 1 7
+brc = run_bft_demo 2000
+ob_flush
+ret brc
+end

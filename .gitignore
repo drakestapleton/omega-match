@@ -1,0 +1,6 @@
+# Compiled binaries and scratch outputs
+/bin/
+*.err
+*.tmp
+.DS_Store
+__pycache__/

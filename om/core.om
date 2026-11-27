@@ -1,0 +1,1220 @@
+note SPDX-License-Identifier: Apache-2.0
+note omega-match core library (pure seeded OM-2, zero floats, zero heap allocation)
+note Market #1: Fixed-Slab Integer-Tick Limit Order Book, Exact Algebraic Delta Margin,
+note Wire-Speed FIPS 180-4 SHA-256 Anti-Front-Running Proof Chain, and 3-of-4 BFT Replay.
+
+const PMIN ulong 10000
+const PMAX ulong 14095
+const NLVL ulong 4096
+const EMPTYLVL ulong 4096
+const MAXORD ulong 262144
+const MAXLOTS ulong 1000000
+const NTR ulong 64
+const INITCASH long 100000000000
+const MAXSHORT long 500000
+const WKMAX ulong 200000
+const HISTMAX ulong 16384
+
+note Hot globals declared before first fn -> pinned into AArch64 X18..X26 in standalone om2 builds
+global ord_slab uint 1048576
+global lvl_slab uint 16384
+global tr_slab long 512
+global mask_slab ulong 160
+global sha_k uint 64
+global sha_st uint 80
+global obuf uchar 4096
+
+note Cold / benchmark harness globals
+global wk_ord uint 800000
+global oid_tid uchar 262144
+global lat_hist uint 16384
+global bft_dig uint 32
+global bft_set uint 32
+global obuf_pos ulong 1
+global rng_st ulong 1
+global lat_meta ulong 4
+
+note ==================== Output Formatting Helpers ====================
+
+fn ob_flush to void
+n = get obuf_pos 0
+if eq n 0
+ret
+end
+off = ulong 0
+while lt off n bound 4096
+w = write 1 obuf off sub n off
+if le w 0
+break
+end
+off = add off ulong w
+end
+put obuf_pos 0 0
+end
+
+fn ob_putc c uchar to void
+p = get obuf_pos 0
+if ge p 4000
+ob_flush
+p = 0
+end
+put obuf p c
+put obuf_pos 0 add p 1
+end
+
+fn ob_nl to void
+ob_putc 10
+ob_flush
+end
+
+fn ob_sp to void
+ob_putc 32
+end
+
+fn ob_eq to void
+ob_putc 61
+end
+
+fn ob_u64 v ulong to void
+if eq v 0
+ob_putc 48
+ret
+end
+d = new uchar 24 0
+n = ulong 0
+while gt v 0 bound 24
+q = div v 10
+r = sub v mul q 10
+put d n uchar add r 48
+n = add n 1
+v = q
+end
+while gt n 0 bound 24
+n = sub n 1
+ob_putc get d n
+end
+end
+
+fn ob_i64 v long to void
+if lt v 0
+ob_putc 45
+u = sub ulong 0 bitcast ulong v
+ob_u64 u
+ret
+end
+ob_u64 ulong v
+end
+
+fn ob_hex_nib n uint to void
+if lt n 10
+ob_putc uchar add n 48
+else
+ob_putc uchar add n 87
+end
+end
+
+fn ob_hex32 v uint to void
+for i ulong 8 unroll
+s = uint sub 28 mul i 4
+ob_hex_nib and shr v s 15
+end
+end
+
+fn ob_hex64 v ulong to void
+ob_hex32 uint shr v 32
+ob_hex32 uint and v 0xffffffff
+end
+
+fn ob_sha_cur to void
+for i ulong 8 unroll
+ob_hex32 get sha_st i
+end
+end
+
+note ==================== FIPS 180-4 SHA-256 (OM-2 Unrolled Single-Block) ====================
+
+fn msha_init to void
+put sha_k 0 0x428a2f98
+put sha_k 1 0x71374491
+put sha_k 2 0xb5c0fbcf
+put sha_k 3 0xe9b5dba5
+put sha_k 4 0x3956c25b
+put sha_k 5 0x59f111f1
+put sha_k 6 0x923f82a4
+put sha_k 7 0xab1c5ed5
+put sha_k 8 0xd807aa98
+put sha_k 9 0x12835b01
+put sha_k 10 0x243185be
+put sha_k 11 0x550c7dc3
+put sha_k 12 0x72be5d74
+put sha_k 13 0x80deb1fe
+put sha_k 14 0x9bdc06a7
+put sha_k 15 0xc19bf174
+put sha_k 16 0xe49b69c1
+put sha_k 17 0xefbe4786
+put sha_k 18 0x0fc19dc6
+put sha_k 19 0x240ca1cc
+put sha_k 20 0x2de92c6f
+put sha_k 21 0x4a7484aa
+put sha_k 22 0x5cb0a9dc
+put sha_k 23 0x76f988da
+put sha_k 24 0x983e5152
+put sha_k 25 0xa831c66d
+put sha_k 26 0xb00327c8
+put sha_k 27 0xbf597fc7
+put sha_k 28 0xc6e00bf3
+put sha_k 29 0xd5a79147
+put sha_k 30 0x06ca6351
+put sha_k 31 0x14292967
+put sha_k 32 0x27b70a85
+put sha_k 33 0x2e1b2138
+put sha_k 34 0x4d2c6dfc
+put sha_k 35 0x53380d13
+put sha_k 36 0x650a7354
+put sha_k 37 0x766a0abb
+put sha_k 38 0x81c2c92e
+put sha_k 39 0x92722c85
+put sha_k 40 0xa2bfe8a1
+put sha_k 41 0xa81a664b
+put sha_k 42 0xc24b8b70
+put sha_k 43 0xc76c51a3
+put sha_k 44 0xd192e819
+put sha_k 45 0xd6990624
+put sha_k 46 0xf40e3585
+put sha_k 47 0x106aa070
+put sha_k 48 0x19a4c116
+put sha_k 49 0x1e376c08
+put sha_k 50 0x2748774c
+put sha_k 51 0x34b0bcb5
+put sha_k 52 0x391c0cb3
+put sha_k 53 0x4ed8aa4a
+put sha_k 54 0x5b9cca4f
+put sha_k 55 0x682e6ff3
+put sha_k 56 0x748f82ee
+put sha_k 57 0x78a5636f
+put sha_k 58 0x84c87814
+put sha_k 59 0x8cc70208
+put sha_k 60 0x90befffa
+put sha_k 61 0xa4506ceb
+put sha_k 62 0xbef9a3f7
+put sha_k 63 0xc67178f2
+put sha_st 72 0x6a09e667
+put sha_st 73 0xbb67ae85
+put sha_st 74 0x3c6ef372
+put sha_st 75 0xa54ff53a
+put sha_st 76 0x510e527f
+put sha_st 77 0x9b05688c
+put sha_st 78 0x1f83d9ab
+put sha_st 79 0x5be0cd19
+put sha_st 21 0x80000000
+put sha_st 22 0
+put sha_st 23 416
+for i ulong 8 unroll
+put sha_st i 0
+end
+end
+
+fn msha_reset to void
+for i ulong 8 unroll
+put sha_st i 0
+end
+put sha_st 21 0x80000000
+put sha_st 22 0
+put sha_st 23 416
+end
+
+fn msha_sched to void
+x = uint 0
+y = uint 0
+for i ulong 48 unroll
+x = get sha_st add i 9
+y = get sha_st add i 22
+x = add add get sha_st add i 8 get sha_st add i 17 xor xor rotr x 7 rotr x 18 shr x 3
+put sha_st add i 24 add x xor xor rotr y 17 rotr y 19 shr y 10
+end
+end
+
+fn msha_rounds to void
+a = get sha_st 72
+b = get sha_st 73
+c = get sha_st 74
+d = get sha_st 75
+e = get sha_st 76
+f = get sha_st 77
+g = get sha_st 78
+h = get sha_st 79
+t = uint 0
+for i ulong 64 unroll
+h = add h get sha_k i
+h = add h get sha_st add i 8
+t = xor rotr e 6 rotr e 11
+t = xor t rotr e 25
+h = add h t
+h = add h xor g and e xor f g
+d = add d h
+t = xor rotr a 2 rotr a 13
+t = xor t rotr a 22
+h = add h t
+t = and c or a b
+h = add h or and a b t
+t = h
+h = g
+g = f
+f = e
+e = d
+d = c
+c = b
+b = a
+a = t
+end
+put sha_st 0 add get sha_st 72 a
+put sha_st 1 add get sha_st 73 b
+put sha_st 2 add get sha_st 74 c
+put sha_st 3 add get sha_st 75 d
+put sha_st 4 add get sha_st 76 e
+put sha_st 5 add get sha_st 77 f
+put sha_st 6 add get sha_st 78 g
+put sha_st 7 add get sha_st 79 h
+end
+
+note Canonical 52-byte FIPS 180-4 SHA-256 chain step:
+note H_n = SHA256(H_{n-1}[32B] || be32(w8) || be32(w9) || be32(w10) || be32(w11) || be32(w12))
+fn msha_step w8 uint w9 uint w10 uint w11 uint w12 uint to void
+for i ulong 8 unroll
+put sha_st add i 8 get sha_st i
+end
+put sha_st 16 w8
+put sha_st 17 w9
+put sha_st 18 w10
+put sha_st 19 w11
+put sha_st 20 w12
+put sha_st 21 0x80000000
+put sha_st 22 0
+put sha_st 23 416
+msha_sched
+msha_rounds
+end
+
+note ==================== O(1) Bitmask Best-Bid / Best-Ask ====================
+
+fn msb64 m ulong to ulong inline
+r = ulong 0
+if ne shr m 32 0
+m = shr m 32
+r = add r 32
+end
+if ne shr m 16 0
+m = shr m 16
+r = add r 16
+end
+if ne shr m 8 0
+m = shr m 8
+r = add r 8
+end
+if ne shr m 4 0
+m = shr m 4
+r = add r 4
+end
+if ne shr m 2 0
+m = shr m 2
+r = add r 2
+end
+if ne shr m 1 0
+r = add r 1
+end
+ret r
+end
+
+fn lsb64 m ulong to ulong inline
+r = ulong 0
+if eq and m 0xffffffff 0
+m = shr m 32
+r = add r 32
+end
+if eq and m 0xffff 0
+m = shr m 16
+r = add r 16
+end
+if eq and m 0xff 0
+m = shr m 8
+r = add r 8
+end
+if eq and m 0xf 0
+m = shr m 4
+r = add r 4
+end
+if eq and m 3 0
+m = shr m 2
+r = add r 2
+end
+if eq and m 1 0
+r = add r 1
+end
+ret r
+end
+
+fn set_bid_bit lvl ulong to void
+w = shr lvl 6
+b = and lvl 63
+put mask_slab w or get mask_slab w shl ulong 1 b
+put mask_slab 128 or get mask_slab 128 shl ulong 1 w
+end
+
+fn clr_bid_bit lvl ulong to void
+w = shr lvl 6
+b = and lvl 63
+m = and get mask_slab w not shl ulong 1 b
+put mask_slab w m
+if eq m 0
+put mask_slab 128 and get mask_slab 128 not shl ulong 1 w
+end
+end
+
+fn set_ask_bit lvl ulong to void
+w = shr lvl 6
+b = and lvl 63
+idx = add 64 w
+put mask_slab idx or get mask_slab idx shl ulong 1 b
+put mask_slab 129 or get mask_slab 129 shl ulong 1 w
+end
+
+fn clr_ask_bit lvl ulong to void
+w = shr lvl 6
+b = and lvl 63
+idx = add 64 w
+m = and get mask_slab idx not shl ulong 1 b
+put mask_slab idx m
+if eq m 0
+put mask_slab 129 and get mask_slab 129 not shl ulong 1 w
+end
+end
+
+fn recalc_best_bid to void
+top = get mask_slab 128
+if eq top 0
+put mask_slab 130 EMPTYLVL
+ret
+end
+w = msb64 top
+b = msb64 get mask_slab w
+put mask_slab 130 or shl w 6 b
+end
+
+fn recalc_best_ask to void
+top = get mask_slab 129
+if eq top 0
+put mask_slab 131 EMPTYLVL
+ret
+end
+w = lsb64 top
+b = lsb64 get mask_slab add 64 w
+put mask_slab 131 or shl w 6 b
+end
+
+note ==================== Intrusive FIFO Doubly-Linked Queues ====================
+
+fn push_bid lvl ulong oid uint to void
+lbase = shl lvl 2
+obase = shl ulong oid 2
+tl = get lvl_slab add lbase 1
+put ord_slab obase tl
+put ord_slab add obase 1 0
+if eq tl 0
+put lvl_slab lbase oid
+put lvl_slab add lbase 1 oid
+set_bid_bit lvl
+bb = get mask_slab 130
+if eq bb EMPTYLVL
+put mask_slab 130 lvl
+else
+if gt lvl bb
+put mask_slab 130 lvl
+end
+end
+else
+put ord_slab add shl ulong tl 2 1 oid
+put lvl_slab add lbase 1 oid
+end
+end
+
+fn push_ask lvl ulong oid uint to void
+lbase = shl lvl 2
+obase = shl ulong oid 2
+tl = get lvl_slab add lbase 3
+put ord_slab obase tl
+put ord_slab add obase 1 0
+if eq tl 0
+put lvl_slab add lbase 2 oid
+put lvl_slab add lbase 3 oid
+set_ask_bit lvl
+ba = get mask_slab 131
+if eq ba EMPTYLVL
+put mask_slab 131 lvl
+else
+if lt lvl ba
+put mask_slab 131 lvl
+end
+end
+else
+put ord_slab add shl ulong tl 2 1 oid
+put lvl_slab add lbase 3 oid
+end
+end
+
+fn pop_bid_head lvl ulong to void
+lbase = shl lvl 2
+hd = get lvl_slab lbase
+obase = shl ulong hd 2
+nx = get ord_slab add obase 1
+put ord_slab add obase 2 0
+put ord_slab add obase 3 0
+put lvl_slab lbase nx
+if eq nx 0
+put lvl_slab add lbase 1 0
+clr_bid_bit lvl
+if eq lvl get mask_slab 130
+recalc_best_bid
+end
+else
+put ord_slab shl ulong nx 2 0
+end
+end
+
+fn pop_ask_head lvl ulong to void
+lbase = shl lvl 2
+hd = get lvl_slab add lbase 2
+obase = shl ulong hd 2
+nx = get ord_slab add obase 1
+put ord_slab add obase 2 0
+put ord_slab add obase 3 0
+put lvl_slab add lbase 2 nx
+if eq nx 0
+put lvl_slab add lbase 3 0
+clr_ask_bit lvl
+if eq lvl get mask_slab 131
+recalc_best_ask
+end
+else
+put ord_slab shl ulong nx 2 0
+end
+end
+
+fn unlink_bid lvl ulong oid uint to void
+lbase = shl lvl 2
+obase = shl ulong oid 2
+pr = get ord_slab obase
+nx = get ord_slab add obase 1
+if eq pr 0
+put lvl_slab lbase nx
+else
+put ord_slab add shl ulong pr 2 1 nx
+end
+if eq nx 0
+put lvl_slab add lbase 1 pr
+else
+put ord_slab shl ulong nx 2 pr
+end
+put ord_slab obase 0
+put ord_slab add obase 1 0
+put ord_slab add obase 2 0
+put ord_slab add obase 3 0
+if eq get lvl_slab lbase 0
+clr_bid_bit lvl
+if eq lvl get mask_slab 130
+recalc_best_bid
+end
+end
+end
+
+fn unlink_ask lvl ulong oid uint to void
+lbase = shl lvl 2
+obase = shl ulong oid 2
+pr = get ord_slab obase
+nx = get ord_slab add obase 1
+if eq pr 0
+put lvl_slab add lbase 2 nx
+else
+put ord_slab add shl ulong pr 2 1 nx
+end
+if eq nx 0
+put lvl_slab add lbase 3 pr
+else
+put ord_slab shl ulong nx 2 pr
+end
+put ord_slab obase 0
+put ord_slab add obase 1 0
+put ord_slab add obase 2 0
+put ord_slab add obase 3 0
+if eq get lvl_slab add lbase 2 0
+clr_ask_bit lvl
+if eq lvl get mask_slab 131
+recalc_best_ask
+end
+end
+end
+
+note ==================== Clearing & Exact Algebraic Delta Margin ====================
+
+note Executable OM-2 contract verifying buy admission solvency before state mutation
+fn margin_buy_ok cash long rcash long px long lots long to bool
+requires ge cash 0
+requires ge rcash 0
+requires gt px 0
+requires gt lots 0
+need = mul px lots
+ret le add rcash need cash
+end
+
+fn rec_fill boid uint soid uint epx uint flots uint to void
+fcnt = add get mask_slab 133 1
+put mask_slab 133 fcnt
+put mask_slab 134 add get mask_slab 134 ulong flots
+put mask_slab 135 add get mask_slab 135 mul ulong epx ulong flots
+put mask_slab 138 ulong epx
+lo = get mask_slab 136
+hi = get mask_slab 137
+k = xor lo xor shl ulong boid 32 ulong soid
+k = mul xor k shr k 30 0x9e3779b97f4a7c15
+k = xor k xor shl ulong epx 32 ulong flots
+lo = mul xor k shr k 27 0xbf58476d1ce4e5b9
+hi = xor hi add lo mul fcnt 0x9e3779b97f4a7c15
+put mask_slab 136 lo
+put mask_slab 137 hi
+end
+
+note Aggressive BUY fill (buyer taker, seller passive maker with res_sell locked)
+fn clr_buy_fill btid ulong stid ulong epx ulong flots ulong to void
+notl = mul long epx long flots
+bb = shl btid 3
+put tr_slab bb sub get tr_slab bb notl
+put tr_slab add bb 2 add get tr_slab add bb 2 long flots
+put tr_slab add bb 4 add get tr_slab add bb 4 notl
+put tr_slab add bb 5 add get tr_slab add bb 5 1
+put tr_slab add bb 6 add get tr_slab add bb 6 long flots
+sb = shl stid 3
+put tr_slab sb add get tr_slab sb notl
+put tr_slab add sb 2 sub get tr_slab add sb 2 long flots
+put tr_slab add sb 3 sub get tr_slab add sb 3 long flots
+put tr_slab add sb 4 sub get tr_slab add sb 4 notl
+put tr_slab add sb 5 add get tr_slab add sb 5 1
+put tr_slab add sb 6 add get tr_slab add sb 6 long flots
+end
+
+note Aggressive SELL fill (buyer passive maker with res_cash locked, seller taker)
+fn clr_sell_fill btid ulong stid ulong epx ulong flots ulong to void
+notl = mul long epx long flots
+bb = shl btid 3
+put tr_slab bb sub get tr_slab bb notl
+put tr_slab add bb 1 sub get tr_slab add bb 1 notl
+put tr_slab add bb 2 add get tr_slab add bb 2 long flots
+put tr_slab add bb 4 add get tr_slab add bb 4 notl
+put tr_slab add bb 5 add get tr_slab add bb 5 1
+put tr_slab add bb 6 add get tr_slab add bb 6 long flots
+sb = shl stid 3
+put tr_slab sb add get tr_slab sb notl
+put tr_slab add sb 2 sub get tr_slab add sb 2 long flots
+put tr_slab add sb 4 sub get tr_slab add sb 4 notl
+put tr_slab add sb 5 add get tr_slab add sb 5 1
+put tr_slab add sb 6 add get tr_slab add sb 6 long flots
+end
+
+note ==================== Engine Reset & Order Execution ====================
+
+fn eng_reset max_oid ulong to void
+msha_init
+for i ulong 16384
+put lvl_slab i 0
+end
+for i ulong 160
+put mask_slab i 0
+end
+put mask_slab 130 EMPTYLVL
+put mask_slab 131 EMPTYLVL
+put mask_slab 136 0xcbf29ce484222325
+put mask_slab 137 0x84222325cbf29ce4
+put mask_slab 138 12000
+nclr = max_oid
+if gt nclr MAXORD
+nclr = MAXORD
+end
+for i ulong nclr bound 262144
+ob = shl i 2
+put ord_slab add ob 3 0
+end
+for t ulong NTR
+tb = shl t 3
+put tr_slab tb INITCASH
+put tr_slab add tb 1 0
+put tr_slab add tb 2 0
+put tr_slab add tb 3 0
+put tr_slab add tb 4 0
+put tr_slab add tb 5 0
+put tr_slab add tb 6 0
+put tr_slab add tb 7 0
+end
+end
+
+fn eng_buy_one tid ulong oid uint alvl ulong rlots ulong to ulong
+moid = get lvl_slab add shl alvl 2 2
+mob = shl ulong moid 2
+mlots = ulong get ord_slab add mob 2
+mtid = ulong and shr get ord_slab add mob 3 16 0x3fff
+flots = rlots
+if lt mlots flots
+flots = mlots
+end
+epx = add alvl PMIN
+clr_buy_fill tid mtid epx flots
+rec_fill oid moid uint epx uint flots
+if eq flots mlots
+pop_ask_head alvl
+else
+put ord_slab add mob 2 uint sub mlots flots
+end
+ret sub rlots flots
+end
+
+fn eng_sell_one tid ulong oid uint blvl ulong rlots ulong to ulong
+moid = get lvl_slab shl blvl 2
+mob = shl ulong moid 2
+mlots = ulong get ord_slab add mob 2
+mtid = ulong and shr get ord_slab add mob 3 16 0x3fff
+flots = rlots
+if lt mlots flots
+flots = mlots
+end
+epx = add blvl PMIN
+clr_sell_fill mtid tid epx flots
+rec_fill moid oid uint epx uint flots
+if eq flots mlots
+pop_bid_head blvl
+else
+put ord_slab add mob 2 uint sub mlots flots
+end
+ret sub rlots flots
+end
+
+fn eng_rest_bid tid ulong oid uint px ulong lvl ulong rlots ulong to void
+tb = shl tid 3
+notl = mul long px long rlots
+put tr_slab add tb 1 add get tr_slab add tb 1 notl
+ob = shl ulong oid 2
+put ord_slab add ob 2 uint rlots
+m = or or 0x80000000 shl uint tid 16 uint lvl
+put ord_slab add ob 3 m
+push_bid lvl oid
+end
+
+fn eng_rest_ask tid ulong oid uint lvl ulong rlots ulong to void
+tb = shl tid 3
+put tr_slab add tb 3 add get tr_slab add tb 3 long rlots
+ob = shl ulong oid 2
+put ord_slab add ob 2 uint rlots
+m = or or 0xc0000000 shl uint tid 16 uint lvl
+put ord_slab add ob 3 m
+push_ask lvl oid
+end
+
+fn eng_buy tid ulong oid uint px ulong lots ulong to int
+if lt px PMIN
+put mask_slab 140 add get mask_slab 140 1
+ret 1
+end
+if gt px PMAX
+put mask_slab 140 add get mask_slab 140 1
+ret 1
+end
+if eq lots 0
+put mask_slab 140 add get mask_slab 140 1
+ret 1
+end
+if gt lots MAXLOTS
+put mask_slab 140 add get mask_slab 140 1
+ret 1
+end
+if ge tid NTR
+put mask_slab 140 add get mask_slab 140 1
+ret 1
+end
+if eq oid 0
+put mask_slab 140 add get mask_slab 140 1
+ret 1
+end
+if ge ulong oid MAXORD
+put mask_slab 140 add get mask_slab 140 1
+ret 1
+end
+if ne shr get ord_slab add shl ulong oid 2 3 31 0
+put mask_slab 140 add get mask_slab 140 1
+ret 1
+end
+tb = shl tid 3
+if not margin_buy_ok get tr_slab tb get tr_slab add tb 1 long px long lots
+put mask_slab 140 add get mask_slab 140 1
+put tr_slab add tb 7 add get tr_slab add tb 7 1
+ret 2
+end
+lvl = sub px PMIN
+rlots = lots
+while gt rlots 0 bound 262144
+ba = get mask_slab 131
+if ge ba EMPTYLVL
+break
+end
+if gt ba lvl
+break
+end
+rlots = eng_buy_one tid oid ba rlots
+end
+if gt rlots 0
+eng_rest_bid tid oid px lvl rlots
+end
+put mask_slab 139 add get mask_slab 139 1
+ret 0
+end
+
+fn eng_sell_margin_ok tid ulong px ulong lots ulong to bool
+tb = shl tid 3
+wpos = sub sub get tr_slab add tb 2 get tr_slab add tb 3 long lots
+if lt wpos neg MAXSHORT
+ret false
+end
+if lt wpos 0
+sneed = div mul neg wpos long px 2
+fcash = sub get tr_slab tb get tr_slab add tb 1
+if lt fcash sneed
+ret false
+end
+end
+ret true
+end
+
+fn eng_sell tid ulong oid uint px ulong lots ulong to int
+if lt px PMIN
+put mask_slab 140 add get mask_slab 140 1
+ret 1
+end
+if gt px PMAX
+put mask_slab 140 add get mask_slab 140 1
+ret 1
+end
+if eq lots 0
+put mask_slab 140 add get mask_slab 140 1
+ret 1
+end
+if gt lots MAXLOTS
+put mask_slab 140 add get mask_slab 140 1
+ret 1
+end
+if ge tid NTR
+put mask_slab 140 add get mask_slab 140 1
+ret 1
+end
+if eq oid 0
+put mask_slab 140 add get mask_slab 140 1
+ret 1
+end
+if ge ulong oid MAXORD
+put mask_slab 140 add get mask_slab 140 1
+ret 1
+end
+if ne shr get ord_slab add shl ulong oid 2 3 31 0
+put mask_slab 140 add get mask_slab 140 1
+ret 1
+end
+if not eng_sell_margin_ok tid px lots
+tb = shl tid 3
+put mask_slab 140 add get mask_slab 140 1
+put tr_slab add tb 7 add get tr_slab add tb 7 1
+ret 2
+end
+lvl = sub px PMIN
+rlots = lots
+while gt rlots 0 bound 262144
+bb = get mask_slab 130
+if ge bb EMPTYLVL
+break
+end
+if lt bb lvl
+break
+end
+rlots = eng_sell_one tid oid bb rlots
+end
+if gt rlots 0
+eng_rest_ask tid oid lvl rlots
+end
+put mask_slab 139 add get mask_slab 139 1
+ret 0
+end
+
+fn eng_cxl_bid tid ulong lvl ulong oid uint rlots ulong to void
+unlink_bid lvl oid
+tb = shl tid 3
+notl = mul long add lvl PMIN long rlots
+put tr_slab add tb 1 sub get tr_slab add tb 1 notl
+end
+
+fn eng_cxl_ask tid ulong lvl ulong oid uint rlots ulong to void
+unlink_ask lvl oid
+tb = shl tid 3
+put tr_slab add tb 3 sub get tr_slab add tb 3 long rlots
+end
+
+fn eng_cancel tid ulong oid uint to int
+if eq oid 0
+put mask_slab 142 add get mask_slab 142 1
+ret 3
+end
+if ge ulong oid MAXORD
+put mask_slab 142 add get mask_slab 142 1
+ret 3
+end
+ob = shl ulong oid 2
+meta = get ord_slab add ob 3
+if eq shr meta 31 0
+put mask_slab 142 add get mask_slab 142 1
+ret 3
+end
+if ne ulong and shr meta 16 0x3fff tid
+put mask_slab 142 add get mask_slab 142 1
+ret 3
+end
+rlots = ulong get ord_slab add ob 2
+lvl = ulong and meta 0xfff
+if eq and shr meta 30 1 0
+eng_cxl_bid tid lvl oid rlots
+else
+eng_cxl_ask tid lvl oid rlots
+end
+put mask_slab 141 add get mask_slab 141 1
+ret 0
+end
+
+fn eng_event op uint side uint tid uint oid uint px uint lots uint to int
+seq = add get mask_slab 132 1
+put mask_slab 132 seq
+if ne get mask_slab 143 0
+emeta = or or shl op 24 shl side 16 tid
+msha_step uint seq emeta oid px lots
+end
+if eq op 1
+if eq side 0
+ret eng_buy ulong tid oid ulong px ulong lots
+else
+ret eng_sell ulong tid oid ulong px ulong lots
+end
+end
+if eq op 2
+ret eng_cancel ulong tid oid
+end
+put mask_slab 140 add get mask_slab 140 1
+ret 1
+end
+
+note ==================== Settlement State Root & Conservation Check ====================
+
+fn hash_u64_pair tag uint a ulong b ulong to void
+msha_step tag uint shr a 32 uint and a 0xffffffff uint shr b 32 uint and b 0xffffffff
+end
+
+note Folds complete ledger + book state into sha_st[0..7] via FIPS 180-4 SHA-256
+fn eng_settle_hash to void
+for t ulong NTR
+tb = shl t 3
+a = bitcast ulong get tr_slab tb
+b = bitcast ulong get tr_slab add tb 1
+hash_u64_pair uint add 0x1000 t a b
+a = bitcast ulong get tr_slab add tb 2
+b = bitcast ulong get tr_slab add tb 3
+hash_u64_pair uint add 0x2000 t a b
+a = bitcast ulong get tr_slab add tb 4
+b = bitcast ulong get tr_slab add tb 6
+hash_u64_pair uint add 0x3000 t a b
+end
+hash_u64_pair 0x4000 get mask_slab 133 get mask_slab 134
+hash_u64_pair 0x4001 get mask_slab 135 get mask_slab 136
+hash_u64_pair 0x4002 get mask_slab 137 get mask_slab 130
+hash_u64_pair 0x4003 get mask_slab 131 get mask_slab 139
+hash_u64_pair 0x4004 get mask_slab 140 get mask_slab 141
+end
+
+fn chk_tr_ok tb ulong to int
+c = get tr_slab tb
+rc = get tr_slab add tb 1
+if lt rc 0
+ret 1
+end
+if gt rc c
+ret 2
+end
+if lt get tr_slab add tb 3 0
+ret 3
+end
+if ne add c get tr_slab add tb 4 INITCASH
+ret 4
+end
+ret 0
+end
+
+note Returns 0 if ALL invariants hold, else 1..8 identifying failure
+fn eng_check_conserve to int
+scash = long 0
+spos = long 0
+sdm = long 0
+for t ulong NTR
+tb = shl t 3
+trc = chk_tr_ok tb
+if ne trc 0
+ret trc
+end
+scash = add scash get tr_slab tb
+spos = add spos get tr_slab add tb 2
+sdm = add sdm get tr_slab add tb 4
+end
+if ne scash mul long NTR INITCASH
+ret 5
+end
+if ne spos 0
+ret 6
+end
+if ne sdm 0
+ret 7
+end
+bb = get mask_slab 130
+ba = get mask_slab 131
+if lt bb EMPTYLVL
+if lt ba EMPTYLVL
+if ge bb ba
+ret 8
+end
+end
+end
+ret 0
+end
+
+note ==================== Deterministic Workload Generator (SplitMix64) ====================
+
+fn rng_next to ulong
+z = add get rng_st 0 0x9e3779b97f4a7c15
+put rng_st 0 z
+z = mul xor z shr z 30 0xbf58476d1ce4e5b9
+z = mul xor z shr z 27 0x94d049bb133111eb
+ret xor z shr z 31
+end
+
+fn wk_pick_px mid ulong side ulong r2 ulong to ulong
+bkt = rem shr r2 16 100
+px = mid
+if lt bkt 70
+off = add 1 rem shr r2 24 15
+if eq side 0
+px = sub mid off
+else
+px = add mid off
+end
+else
+off = rem shr r2 24 6
+if eq side 0
+px = sub add mid off 2
+else
+px = sub add mid 2 off
+end
+end
+if lt px PMIN
+px = PMIN
+end
+if gt px PMAX
+px = PMAX
+end
+ret px
+end
+
+fn wk_emit_ins wb ulong oid ulong mid ulong r2 ulong to void
+tid = and r2 63
+put oid_tid oid uchar tid
+side = and shr r2 6 1
+px = wk_pick_px mid side r2
+lots = add 1 rem shr r2 7 50
+w0 = or or 0x01000000 shl uint side 16 uint tid
+put wk_ord wb w0
+put wk_ord add wb 1 uint oid
+put wk_ord add wb 2 uint px
+put wk_ord add wb 3 uint lots
+end
+
+fn wk_emit_cxl wb ulong nxid ulong r2 ulong to void
+win = sub nxid 1
+if gt win 512
+win = 512
+end
+toid = sub sub nxid 1 rem r2 win
+tid = ulong get oid_tid toid
+put wk_ord wb or 0x02000000 uint tid
+put wk_ord add wb 1 uint toid
+put wk_ord add wb 2 0
+put wk_ord add wb 3 0
+end
+
+fn wk_swap_adj idx ulong to void
+b0 = shl idx 2
+b1 = shl add idx 1 2
+for k ulong 4
+tmp = get wk_ord add b0 k
+put wk_ord add b0 k get wk_ord add b1 k
+put wk_ord add b1 k tmp
+end
+end
+
+fn wk_gen n ulong seed ulong to void
+put rng_st 0 seed
+mid = ulong 12000
+nxid = ulong 1
+for i ulong n bound 200000
+r1 = rng_next
+r2 = rng_next
+if eq and i 7 0
+st = rem r1 5
+if lt st 2
+mid = sub mid sub 2 st
+else
+mid = add mid sub st 2
+end
+if lt mid 10500
+mid = 10500
+end
+if gt mid 13500
+mid = 13500
+end
+end
+wb = shl i 2
+docxl = ulong 0
+if gt nxid 32
+if lt rem shr r1 8 100 35
+docxl = 1
+end
+end
+if eq docxl 1
+wk_emit_cxl wb nxid r2
+else
+wk_emit_ins wb nxid mid r2
+nxid = add nxid 1
+end
+end
+end
+
+fn wk_exec_idx idx ulong to void
+wb = shl idx 2
+w0 = get wk_ord wb
+oid = get wk_ord add wb 1
+px = get wk_ord add wb 2
+lots = get wk_ord add wb 3
+rc = eng_event shr w0 24 and shr w0 16 1 and w0 0xffff oid px lots
+end
+
+fn wk_exec n ulong proof_flag ulong to void
+put mask_slab 143 proof_flag
+for i ulong n bound 200000
+wk_exec_idx i
+end
+end
+
+fn wk_exec_64 base ulong to void
+for j ulong 64
+wk_exec_idx add base j
+end
+end
+
+fn wk_run n ulong proof_flag ulong to void
+eng_reset add n 16
+wk_exec n proof_flag
+end
+
+note ==================== Latency Histogram Helpers ====================
+
+fn lat_reset to void
+for i ulong HISTMAX
+put lat_hist i 0
+end
+put lat_meta 0 0
+put lat_meta 1 0
+put lat_meta 2 0
+put lat_meta 3 0
+end
+
+fn lat_add ns ulong to void
+put lat_meta 0 add get lat_meta 0 1
+put lat_meta 2 add get lat_meta 2 ns
+if gt ns get lat_meta 1
+put lat_meta 1 ns
+end
+if ge ns HISTMAX
+put lat_meta 3 add get lat_meta 3 1
+put lat_hist sub HISTMAX 1 add get lat_hist sub HISTMAX 1 1
+else
+put lat_hist ns add get lat_hist ns 1
+end
+end
+
+note Returns nanosecond bucket for percentile (num / den), e.g. 500/1000 = p50, 999/1000 = p99.9
+fn lat_pct num ulong den ulong to ulong
+tot = get lat_meta 0
+if eq tot 0
+ret 0
+end
+tgt = div mul tot num den
+if eq tgt 0
+tgt = 1
+end
+acc = ulong 0
+for i ulong HISTMAX
+acc = add acc ulong get lat_hist i
+if ge acc tgt
+ret i
+end
+end
+ret get lat_meta 1
+end
+
+note ==================== 3-of-4 BFT Deterministic Replay ====================
+
+fn bft_save_rep rep ulong to void
+rb = shl rep 3
+for i ulong 8 unroll
+put bft_dig add rb i get sha_st i
+end
+eng_settle_hash
+for i ulong 8 unroll
+put bft_set add rb i get sha_st i
+end
+end
+
+fn bft_eq_rep r1 ulong r2 ulong to bool
+b1 = shl r1 3
+b2 = shl r2 3
+for i ulong 8 unroll
+if ne get bft_dig add b1 i get bft_dig add b2 i
+ret false
+end
+if ne get bft_set add b1 i get bft_set add b2 i
+ret false
+end
+end
+ret true
+end
+
+note Returns matching quorum count (0..4) for best cluster; >= 3 means BFT QUORUM_COMMIT
+fn bft_quorum_size to ulong
+best = ulong 0
+for i ulong 4
+cnt = ulong 0
+for j ulong 4
+if bft_eq_rep i j
+cnt = add cnt 1
+end
+end
+if gt cnt best
+best = cnt
+end
+end
+ret best
+end

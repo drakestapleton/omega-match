@@ -1,0 +1,396 @@
+{
+  "evidence_label": "MEASURED_DGX_SPARK_GRACE_A64",
+  "hardware": {
+    "host": "NVIDIA DGX Spark (Grace ARMv9)",
+    "pinned_cpu": "CPU 5 (Cortex-X925, max 3900 MHz)",
+    "pin_command": "taskset -c 5",
+    "cross_arch_host": "Apple Silicon M2 (macOS ARM64 Mach-O)"
+  },
+  "toolchain": {
+    "spark_omc_sha256": "28fca13d44054e26f78c33d1753fd5c005d08e9144d95985c90bd75b60885072",
+    "macos_omc_sha256": "68a590c37dfb1ec37a183f0032e02db1570db299266f574f65556edfc70feb9c",
+    "gcc_version": "gcc (Ubuntu 13.3.0-6ubuntu2~24.04.1) 13.3.0",
+    "python_version": "Python 3.12.3",
+    "lean_version": "Lean 4.36.0 (aarch64-unknown-linux-gnu)"
+  },
+  "binary_sizes_bytes": {
+    "om2_omega_match_linux_a64_static": 46280,
+    "om2_gate_linux_a64_static": 53164,
+    "om2_omega_match_macos_arm64_macho": 82720,
+    "c_gcc_o3_dynamic_elf": 71512
+  },
+  "determinism": {
+    "spark_2x_compile_identical": true,
+    "spark_binary_sha256": "6a163fcface5877e1e9e62afa2967c663dec901f5e9d0d70b95e9ad28cf7ddb8",
+    "macos_2x_compile_identical": true,
+    "macos_binary_sha256": "d9f9c033e14676a50c05ac375c35dfeae1ac8a1e97ff9bbe80059ce618abe4ef",
+    "macos_proof_ops_sec_single_run": 2425151,
+    "cross_arch_digest_parity": true
+  },
+  "parity": {
+    "all_engines_bit_exact": true,
+    "orders": 100000,
+    "fills": 42198,
+    "volume_lots": 549408,
+    "notional_ticks": 6618359438,
+    "accepted_orders": 64846,
+    "rejected_orders": 0,
+    "cancels_ok": 16497,
+    "cancels_miss": 18657,
+    "final_best_bid_lvl": 2075,
+    "final_best_ask_lvl": 2089,
+    "trade_digest_128": "a12b9d1993aa59a11fe01581ad5fa3fc",
+    "fast_settle_root_sha256": "d9738c191fbe0ea007ef0cbb2c0471dcc11c03b074f8d3d454850407adb8600e",
+    "proof_order_chain_sha256": "913ce7ba4080fca72c28892a064884f9519487c87ed525e5087e01d28993ba79",
+    "proof_settle_root_sha256": "4a6a91bd9eae7daffe0f6ec47a962428ee2efd401c0f6932643ec4b03d29aa19",
+    "conserve_rc": 0
+  },
+  "gate": {
+    "status": "PASS",
+    "checks": 12,
+    "pass": 12,
+    "fail": 0,
+    "sha256_reference": "omega-mv/seed/ng/sha256.om"
+  },
+  "lean4_proof": {
+    "file": "proof/MatchConservation.lean",
+    "status": "PROVED",
+    "theorems_proved": 16,
+    "negative_controls": 3,
+    "sorry_count": 0,
+    "extra_axioms": 0,
+    "allowed_standard_axioms_used": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ]
+  },
+  "benchmarks": {
+    "om2_seeded": {
+      "clock_floor_ns": 114,
+      "modes": {
+        "FAST_PURE_MATCH": {
+          "orders": 100000,
+          "trials_ns": [
+            2722486,
+            2687557,
+            2688581,
+            2722213,
+            2697125,
+            2699925,
+            2704373
+          ],
+          "best_ns": 2687557,
+          "median_ns": 2699925,
+          "best_ops_sec": 37208513,
+          "median_ops_sec": 37038065,
+          "best_mean_ns": 26.88,
+          "median_mean_ns": 27.0,
+          "fills": 42198,
+          "vol": 549408,
+          "notional": 6618359438,
+          "acc": 64846,
+          "rej": 0,
+          "cxl_ok": 16497,
+          "cxl_miss": 18657,
+          "best_bid": 2075,
+          "best_ask": 2089,
+          "trade_digest": "a12b9d1993aa59a11fe01581ad5fa3fc",
+          "conserve_rc": 0,
+          "order_chain_sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+          "settle_root_sha256": "d9738c191fbe0ea007ef0cbb2c0471dcc11c03b074f8d3d454850407adb8600e",
+          "b64_latency_ns": {
+            "p50": 29,
+            "p99": 36,
+            "p99_9": 66,
+            "max": 74
+          },
+          "raw1_latency_ns": {
+            "p50": 144,
+            "p99": 240,
+            "p99_9": 304,
+            "max": 6032
+          }
+        },
+        "PROOF_SHA256_CHAIN": {
+          "orders": 100000,
+          "trials_ns": [
+            19620873,
+            19638969,
+            19628617,
+            19616025,
+            19633049,
+            19666857,
+            19585929
+          ],
+          "best_ns": 19585929,
+          "median_ns": 19628617,
+          "best_ops_sec": 5105706,
+          "median_ops_sec": 5094602,
+          "best_mean_ns": 195.86,
+          "median_mean_ns": 196.29,
+          "fills": 42198,
+          "vol": 549408,
+          "notional": 6618359438,
+          "acc": 64846,
+          "rej": 0,
+          "cxl_ok": 16497,
+          "cxl_miss": 18657,
+          "best_bid": 2075,
+          "best_ask": 2089,
+          "trade_digest": "a12b9d1993aa59a11fe01581ad5fa3fc",
+          "conserve_rc": 0,
+          "order_chain_sha256": "913ce7ba4080fca72c28892a064884f9519487c87ed525e5087e01d28993ba79",
+          "settle_root_sha256": "4a6a91bd9eae7daffe0f6ec47a962428ee2efd401c0f6932643ec4b03d29aa19",
+          "b64_latency_ns": {
+            "p50": 197,
+            "p99": 221,
+            "p99_9": 237,
+            "max": 467
+          },
+          "raw1_latency_ns": {
+            "p50": 304,
+            "p99": 384,
+            "p99_9": 464,
+            "max": 3024
+          }
+        }
+      },
+      "bft_3of4": {
+        "clean_quorum": 4,
+        "byz1_quorum": 3,
+        "byz2_quorum": 2,
+        "status": "PASS"
+      }
+    },
+    "c_gcc_o3": {
+      "clock_floor_ns": 22,
+      "modes": {
+        "FAST_PURE_MATCH": {
+          "orders": 100000,
+          "trials_ns": [
+            1152873,
+            1138665,
+            1132665,
+            1127449,
+            1126553,
+            1119193,
+            1120025
+          ],
+          "best_ns": 1119193,
+          "median_ns": 1127449,
+          "best_ops_sec": 89350094,
+          "median_ops_sec": 88695807,
+          "best_mean_ns": 11.19,
+          "median_mean_ns": 11.27,
+          "fills": 42198,
+          "vol": 549408,
+          "notional": 6618359438,
+          "acc": 64846,
+          "rej": 0,
+          "cxl_ok": 16497,
+          "cxl_miss": 18657,
+          "best_bid": 2075,
+          "best_ask": 2089,
+          "trade_digest": "a12b9d1993aa59a11fe01581ad5fa3fc",
+          "conserve_rc": 0,
+          "order_chain_sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+          "settle_root_sha256": "d9738c191fbe0ea007ef0cbb2c0471dcc11c03b074f8d3d454850407adb8600e",
+          "b64_latency_ns": {
+            "p50": 12,
+            "p99": 14,
+            "p99_9": 16,
+            "max": 82
+          },
+          "raw1_latency_ns": {
+            "p50": 32,
+            "p99": 48,
+            "p99_9": 64,
+            "max": 26512
+          }
+        },
+        "PROOF_SHA256_OPENSSL": {
+          "orders": 100000,
+          "trials_ns": [
+            29868393,
+            29878041,
+            29913721,
+            29872969,
+            29841064,
+            29849624,
+            29861753
+          ],
+          "best_ns": 29841064,
+          "median_ns": 29868393,
+          "best_ops_sec": 3351086,
+          "median_ops_sec": 3348020,
+          "best_mean_ns": 298.41,
+          "median_mean_ns": 298.68,
+          "fills": 42198,
+          "vol": 549408,
+          "notional": 6618359438,
+          "acc": 64846,
+          "rej": 0,
+          "cxl_ok": 16497,
+          "cxl_miss": 18657,
+          "best_bid": 2075,
+          "best_ask": 2089,
+          "trade_digest": "a12b9d1993aa59a11fe01581ad5fa3fc",
+          "conserve_rc": 0,
+          "order_chain_sha256": "913ce7ba4080fca72c28892a064884f9519487c87ed525e5087e01d28993ba79",
+          "settle_root_sha256": "4a6a91bd9eae7daffe0f6ec47a962428ee2efd401c0f6932643ec4b03d29aa19",
+          "b64_latency_ns": {
+            "p50": 299,
+            "p99": 326,
+            "p99_9": 337,
+            "max": 358
+          },
+          "raw1_latency_ns": {
+            "p50": 320,
+            "p99": 352,
+            "p99_9": 384,
+            "max": 13488
+          }
+        },
+        "PROOF_SHA256_SW": {
+          "orders": 100000,
+          "trials_ns": [
+            11878221,
+            11867245,
+            11861389,
+            11854525,
+            11871309,
+            11853116,
+            11855724
+          ],
+          "best_ns": 11853116,
+          "median_ns": 11861389,
+          "best_ops_sec": 8436600,
+          "median_ops_sec": 8430715,
+          "best_mean_ns": 118.53,
+          "median_mean_ns": 118.61,
+          "fills": 42198,
+          "vol": 549408,
+          "notional": 6618359438,
+          "acc": 64846,
+          "rej": 0,
+          "cxl_ok": 16497,
+          "cxl_miss": 18657,
+          "best_bid": 2075,
+          "best_ask": 2089,
+          "trade_digest": "a12b9d1993aa59a11fe01581ad5fa3fc",
+          "conserve_rc": 0,
+          "order_chain_sha256": "913ce7ba4080fca72c28892a064884f9519487c87ed525e5087e01d28993ba79",
+          "settle_root_sha256": "4a6a91bd9eae7daffe0f6ec47a962428ee2efd401c0f6932643ec4b03d29aa19",
+          "b64_latency_ns": {
+            "p50": 119,
+            "p99": 123,
+            "p99_9": 153,
+            "max": 165
+          },
+          "raw1_latency_ns": {
+            "p50": 144,
+            "p99": 160,
+            "p99_9": 192,
+            "max": 2432
+          }
+        }
+      },
+      "bft_3of4": null
+    },
+    "python3": {
+      "clock_floor_ns": 74,
+      "modes": {
+        "FAST_PURE_MATCH": {
+          "orders": 100000,
+          "trials_ns": [
+            80916231,
+            79372443,
+            81073768
+          ],
+          "best_ns": 79372443,
+          "median_ns": 80916231,
+          "best_ops_sec": 1259883,
+          "median_ops_sec": 1235845,
+          "best_mean_ns": 793.72,
+          "median_mean_ns": 809.16,
+          "fills": 42198,
+          "vol": 549408,
+          "notional": 6618359438,
+          "acc": 64846,
+          "rej": 0,
+          "cxl_ok": 16497,
+          "cxl_miss": 18657,
+          "best_bid": 2075,
+          "best_ask": 2089,
+          "trade_digest": "a12b9d1993aa59a11fe01581ad5fa3fc",
+          "conserve_rc": 0,
+          "order_chain_sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+          "settle_root_sha256": "d9738c191fbe0ea007ef0cbb2c0471dcc11c03b074f8d3d454850407adb8600e",
+          "b64_latency_ns": {
+            "p50": 789,
+            "p99": 1243,
+            "p99_9": 1334,
+            "max": 1390
+          },
+          "raw1_latency_ns": {
+            "p50": 464,
+            "p99": 4416,
+            "p99_9": 5904,
+            "max": 66257
+          }
+        },
+        "PROOF_SHA256_HASHLIB": {
+          "orders": 100000,
+          "trials_ns": [
+            136698922,
+            136174950,
+            136603865
+          ],
+          "best_ns": 136174950,
+          "median_ns": 136603865,
+          "best_ops_sec": 734349,
+          "median_ops_sec": 732043,
+          "best_mean_ns": 1361.75,
+          "median_mean_ns": 1366.04,
+          "fills": 42198,
+          "vol": 549408,
+          "notional": 6618359438,
+          "acc": 64846,
+          "rej": 0,
+          "cxl_ok": 16497,
+          "cxl_miss": 18657,
+          "best_bid": 2075,
+          "best_ask": 2089,
+          "trade_digest": "a12b9d1993aa59a11fe01581ad5fa3fc",
+          "conserve_rc": 0,
+          "order_chain_sha256": "913ce7ba4080fca72c28892a064884f9519487c87ed525e5087e01d28993ba79",
+          "settle_root_sha256": "4a6a91bd9eae7daffe0f6ec47a962428ee2efd401c0f6932643ec4b03d29aa19",
+          "b64_latency_ns": {
+            "p50": 1346,
+            "p99": 1828,
+            "p99_9": 1923,
+            "max": 2005
+          },
+          "raw1_latency_ns": {
+            "p50": 976,
+            "p99": 5072,
+            "p99_9": 6688,
+            "max": 12368
+          }
+        }
+      },
+      "bft_3of4": null
+    }
+  },
+  "ratios": {
+    "om2_fast_vs_py_fast_median": 29.97,
+    "om2_fast_vs_py_fast_best": 29.53,
+    "c_fast_vs_om2_fast_median": 2.39,
+    "om2_proof_vs_c_openssl_median": 1.52,
+    "om2_proof_vs_c_openssl_best": 1.52,
+    "c_sw_proof_vs_om2_proof_median": 1.65,
+    "om2_proof_vs_py_proof_median": 6.96,
+    "om2_proof_vs_py_proof_best": 6.95
+  }
+}

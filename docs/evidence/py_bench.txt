@@ -1,0 +1,22 @@
+OMEGA_MATCH_V1 engine=python3
+CLOCK_FLOOR_NS=74
+TRIAL=0 80916231
+TRIAL=1 79372443
+TRIAL=2 81073768
+MODE=FAST_PURE_MATCH orders=100000 total_ns=79372443 mean_ns=793 ops_sec=1259883
+fills=42198 vol=549408 notional=6618359438 acc=64846 rej=0 cxl_ok=16497 cxl_miss=18657 best_bid=2075 best_ask=2089
+trade_digest=a12b9d1993aa59a11fe01581ad5fa3fc conserve_rc=0
+order_chain_sha256=0000000000000000000000000000000000000000000000000000000000000000
+settle_root_sha256=d9738c191fbe0ea007ef0cbb2c0471dcc11c03b074f8d3d454850407adb8600e
+b64_p50_ns=789 b64_p99_ns=1243 b64_p999_ns=1334 b64_max_ns=1390
+raw1_p50_ns=464 raw1_p99_ns=4416 raw1_p999_ns=5904 raw1_max_ns=66257
+TRIAL=0 136698922
+TRIAL=1 136174950
+TRIAL=2 136603865
+MODE=PROOF_SHA256_HASHLIB orders=100000 total_ns=136174950 mean_ns=1361 ops_sec=734349
+fills=42198 vol=549408 notional=6618359438 acc=64846 rej=0 cxl_ok=16497 cxl_miss=18657 best_bid=2075 best_ask=2089
+trade_digest=a12b9d1993aa59a11fe01581ad5fa3fc conserve_rc=0
+order_chain_sha256=913ce7ba4080fca72c28892a064884f9519487c87ed525e5087e01d28993ba79
+settle_root_sha256=4a6a91bd9eae7daffe0f6ec47a962428ee2efd401c0f6932643ec4b03d29aa19
+b64_p50_ns=1346 b64_p99_ns=1828 b64_p999_ns=1923 b64_max_ns=2005
+raw1_p50_ns=976 raw1_p99_ns=5072 raw1_p999_ns=6688 raw1_max_ns=12368

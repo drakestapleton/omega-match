@@ -1,0 +1,385 @@
+note SPDX-License-Identifier: Apache-2.0
+note omega-match verification & negative/refusal gate
+note Compiled by concatenating:
+note   { printf 'om2\n'; cat ~/canon/omega-mv/seed/ng/sha256.om om/core.om om/gate_main.om; } | omc > gate
+note Verifies:
+note  1. FIPS 180-4 SHA-256 bit-exact parity of unrolled OM-2 msha_step vs seed/ng/sha256.om sh_all
+note  2. Price-time priority (best price first, strict FIFO within same tick)
+note  3. Exact fund conservation (sum cash == 64*INITCASH, sum pos == 0, sum deltaM == 0, cash+deltaM==INITCASH)
+note  4. Exact Algebraic Delta Margin O(1) equity & PnL equivalence across multiple mark prices
+note  5. Negative/refusal controls: insufficient cash (BUY), short limit / insufficient margin (SELL),
+note     invalid price (< PMIN, > PMAX), invalid qty (0, > MAXLOTS), invalid trader, duplicate oid,
+note     invalid/unauthorized cancel (wrong trader, already canceled, already filled)
+note  6. Front-running reorder tamper test (swapping two orders MUST change SHA-256 chain root)
+note  7. 1-bit payload tamper test (flipping 1 bit in price/qty MUST change SHA-256 chain root)
+note  8. 3-of-4 BFT deterministic replay (4/4 clean commit, 3/4 1-Byzantine quarantine, 2/4 halt)
+note  9. Full 100,000-order realistic workload conservation + non-crossing spread check
+
+text g_pass "GATE_PASS checks=12 pass=12 fail=0\n"
+text g_fail "GATE_FAIL check="
+
+fn g_txt s view uchar * to void
+n = len s
+for i ulong n bound 4096
+ob_putc get s i
+end
+end
+
+fn g_die code int to void
+g_txt g_fail
+ob_i64 long code
+ob_nl
+ob_flush
+exit code
+end
+
+note Write big-endian 32-bit word v into sh_dat[off..off+4)
+fn put_sh_be off ulong v uint to void
+put sh_dat off uchar and shr v 24 255
+put sh_dat add off 1 uchar and shr v 16 255
+put sh_dat add off 2 uchar and shr v 8 255
+put sh_dat add off 3 uchar and v 255
+end
+
+note Check 1: Cross-verify unrolled OM-2 msha_step against seed/ng/sha256.om sh_all (52 bytes)
+fn check_sha_parity to void
+msha_init
+note Test 5 chained steps comparing msha_step vs sh_all 52 byte-for-byte
+for step ulong 5
+for j ulong 8
+put_sh_be mul j 4 get sha_st j
+end
+w8 = uint add step 1
+w9 = uint or 0x01000000 mul step 7
+w10 = uint add 1000 step
+w11 = uint add 12000 mul step 3
+w12 = uint add 10 step
+put_sh_be 32 w8
+put_sh_be 36 w9
+put_sh_be 40 w10
+put_sh_be 44 w11
+put_sh_be 48 w12
+sh_all 52
+msha_step w8 w9 w10 w11 w12
+for j ulong 8
+v = get sha_st j
+for q ulong 4
+s = uint mul sub 3 q 8
+b1 = uchar and shr v s 255
+b2 = get sh_dig add mul j 4 q
+if ne b1 b2
+g_die 1
+end
+end
+end
+end
+end
+
+note Check 2: Strict Price-Time Priority (higher bid first, earlier arrival FIFO at same tick)
+fn check_price_time to void
+eng_reset 64
+put mask_slab 143 1
+note Trader 0 posts BID 100 @ 12000 (oid 1)
+if ne eng_event 1 0 0 1 12000 100 0
+g_die 2
+end
+note Trader 1 posts BID 100 @ 12000 (oid 2, LATER time priority at same price)
+if ne eng_event 1 0 1 2 12000 100 0
+g_die 2
+end
+note Trader 2 posts BID 50 @ 12005 (oid 3, BETTER price priority despite arriving last!)
+if ne eng_event 1 0 2 3 12005 50 0
+g_die 2
+end
+note Trader 3 sends aggressive SELL 80 @ 12000 (oid 4)
+note MUST fill 50 against oid 3 @ 12005 first, then 30 against oid 1 @ 12000, leaving oid 2 UNTOUCHED!
+if ne eng_event 1 1 3 4 12000 80 0
+g_die 2
+end
+note Check Trader 2: pos == +50, cash == INITCASH - 50*12005, res_cash == 0
+if ne get tr_slab add shl ulong 2 3 2 50
+g_die 2
+end
+if ne get tr_slab add shl ulong 2 3 1 0
+g_die 2
+end
+note Check Trader 0: pos == +30 (FIFO winner over Trader 1!), oid 1 has 70 lots left
+if ne get tr_slab add shl ulong 0 3 2 30
+g_die 2
+end
+if ne get ord_slab add shl ulong 1 2 2 70
+g_die 2
+end
+note Check Trader 1: pos == 0 (strictly behind Trader 0 in FIFO!), oid 2 still has 100 lots
+if ne get tr_slab add shl ulong 1 3 2 0
+g_die 2
+end
+if ne get ord_slab add shl ulong 2 2 2 100
+g_die 2
+end
+note Check Trader 3 (seller): pos == -80, cash == INITCASH + 50*12005 + 30*12000
+exp_c3 = add INITCASH add mul long 50 12005 mul long 30 12000
+if ne get tr_slab shl ulong 3 3 exp_c3
+g_die 2
+end
+note Check Exact Algebraic Delta Margin M_3 == -(50*12005 + 30*12000)
+exp_m3 = neg add mul long 50 12005 mul long 30 12000
+if ne get tr_slab add shl ulong 3 3 4 exp_m3
+g_die 2
+end
+if ne eng_check_conserve 0
+g_die 2
+end
+end
+
+note Check 3: Exact Algebraic Delta Margin O(1) Equity & PnL Equivalence across Mark Prices
+fn check_delta_margin to void
+eng_reset 64
+put mask_slab 143 0
+note Trader 0 buys 10 @ 12000 from Trader 1, then buys 20 @ 12050 from Trader 2
+if ne eng_event 1 1 1 1 12000 10 0
+g_die 3
+end
+if ne eng_event 1 0 0 2 12000 10 0
+g_die 3
+end
+if ne eng_event 1 1 2 3 12050 20 0
+g_die 3
+end
+if ne eng_event 1 0 0 4 12050 20 0
+g_die 3
+end
+note Trader 0: pos = +30, deltaM = 10*12000 + 20*12050 = 361000
+c0 = get tr_slab 0
+p0 = get tr_slab 2
+m0 = get tr_slab 4
+if ne p0 30
+g_die 3
+end
+if ne m0 361000
+g_die 3
+end
+note Verify Equity(0, P_mark) == INITCASH + (pos*P_mark - deltaM) for P_mark in {11500, 12000, 12500}
+for k ulong 3
+pm = add long 11500 mul long k 500
+eq_direct = add c0 mul p0 pm
+pnl_delta = sub mul p0 pm m0
+if ne eq_direct add INITCASH pnl_delta
+g_die 3
+end
+end
+if ne eng_check_conserve 0
+g_die 3
+end
+end
+
+note Check 4: Negative/Refusal Controls - Insufficient Margin & Cash
+fn check_refusal_margin to void
+eng_reset 64
+put mask_slab 143 0
+note Set Trader 5 cash to 50000 ticks (can afford 4 lots @ 12000 = 48000, CANNOT afford 5 lots = 60000)
+tb = shl ulong 5 3
+put tr_slab tb 50000
+put tr_slab add tb 4 sub INITCASH 50000
+note Negative control: BUY 5 @ 12000 MUST be refused with RC=2
+if ne eng_event 1 0 5 1 12000 5 2
+g_die 4
+end
+note State must be untouched (res_cash == 0, best_bid == EMPTYLVL)
+if ne get tr_slab add tb 1 0
+g_die 4
+end
+if ne get mask_slab 130 EMPTYLVL
+g_die 4
+end
+note Positive control: BUY 4 @ 12000 MUST succeed (res_cash == 48000)
+if ne eng_event 1 0 5 2 12000 4 0
+g_die 4
+end
+note Second BUY 1 @ 12000 MUST fail (only 2000 free cash left!)
+if ne eng_event 1 0 5 3 12000 1 2
+g_die 4
+end
+note Negative control: Naked SHORT SELL exceeding 50% collateral (50000 free? Only 2000 free -> 1 lot needs 6000!)
+if ne eng_event 1 1 5 4 12000 1 2
+g_die 4
+end
+note Negative control: Trader 6 short sell exceeding MAXSHORT (500000 lots) MUST fail with RC=2
+if ne eng_event 1 1 6 5 12000 500001 2
+g_die 4
+end
+end
+
+note Check 5: Negative/Refusal Controls - Invalid Price, Qty, Trader, Duplicate OID, Invalid Cancel
+fn check_refusal_invalid to void
+eng_reset 64
+put mask_slab 143 0
+note Price below PMIN (9999)
+if ne eng_event 1 0 0 1 9999 10 1
+g_die 5
+end
+note Price above PMAX (14096)
+if ne eng_event 1 0 0 2 14096 10 1
+g_die 5
+end
+note Zero qty
+if ne eng_event 1 0 0 3 12000 0 1
+g_die 5
+end
+note Qty above MAXLOTS
+if ne eng_event 1 0 0 4 12000 1000001 1
+g_die 5
+end
+note Invalid trader (>= 64)
+if ne eng_event 1 0 64 5 12000 10 1
+g_die 5
+end
+note Zero oid
+if ne eng_event 1 0 0 0 12000 10 1
+g_die 5
+end
+note Valid resting order oid 10 by trader 1
+if ne eng_event 1 0 1 10 12000 10 0
+g_die 5
+end
+note Duplicate active oid 10 MUST be refused with RC=1
+if ne eng_event 1 0 1 10 12000 5 1
+g_die 5
+end
+note Unauthorized cancel of oid 10 by trader 2 MUST be refused with RC=3
+if ne eng_event 2 0 2 10 0 0 3
+g_die 5
+end
+note Authorized cancel by trader 1 succeeds (RC=0) and releases res_cash to 0
+if ne eng_event 2 0 1 10 0 0 0
+g_die 5
+end
+if ne get tr_slab add shl ulong 1 3 1 0
+g_die 5
+end
+note Double-cancel of oid 10 MUST be refused with RC=3
+if ne eng_event 2 0 1 10 0 0 3
+g_die 5
+end
+if ne eng_check_conserve 0
+g_die 5
+end
+end
+
+note Check 6 & 7: Front-Running Reorder Tamper & 1-Bit Payload Tamper MUST Change SHA-256 Chain Root
+fn check_tamper_refusal to void
+wk_gen 500 0x123456789abcdef0
+wk_run 500 1
+orig = new uint 8 0
+for i ulong 8
+put orig i get sha_st i
+end
+
+note Tamper A (Front-Running Reorder): Swap order 42 and order 43
+wk_swap_adj 42
+wk_run 500 1
+diff_reord = ulong 0
+for i ulong 8
+if ne get orig i get sha_st i
+diff_reord = 1
+end
+end
+wk_swap_adj 42
+if eq diff_reord 0
+g_die 6
+end
+
+note Tamper B (1-Bit Price Flip): Flip LSB of price on order 100
+p100 = get wk_ord add shl ulong 100 2 2
+put wk_ord add shl ulong 100 2 2 xor p100 1
+wk_run 500 1
+diff_bit = ulong 0
+for i ulong 8
+if ne get orig i get sha_st i
+diff_bit = 1
+end
+end
+put wk_ord add shl ulong 100 2 2 p100
+if eq diff_bit 0
+g_die 7
+end
+
+note Control C (Clean Replay): Unmodified replay MUST match orig 8/8 words (determinism!)
+wk_run 500 1
+for i ulong 8
+if ne get orig i get sha_st i
+g_die 8
+end
+end
+end
+
+note Check 9: 3-of-4 BFT Deterministic Replay (4/4 commit, 3/4 quarantine, 2/4 halt)
+fn check_bft to void
+wk_gen 1000 0x4f4d454741323032
+for r ulong 4
+wk_run 1000 1
+bft_save_rep r
+end
+if ne bft_quorum_size 4
+g_die 9
+end
+
+note Inject 1 Byzantine front-running replica (replica 3 swaps orders 50 <-> 51)
+for r ulong 3
+wk_run 1000 1
+bft_save_rep r
+end
+wk_swap_adj 50
+wk_run 1000 1
+bft_save_rep 3
+wk_swap_adj 50
+if ne bft_quorum_size 3
+g_die 10
+end
+
+note Inject 2 distinct Byzantine replicas (replicas 2 and 3) -> quorum < 3 -> HALT
+for r ulong 2
+wk_run 1000 1
+bft_save_rep r
+end
+wk_swap_adj 50
+wk_run 1000 1
+bft_save_rep 2
+wk_swap_adj 50
+wk_swap_adj 60
+wk_run 1000 1
+bft_save_rep 3
+wk_swap_adj 60
+if ge bft_quorum_size 3
+g_die 11
+end
+end
+
+note Check 12: Full 100,000-order realistic workload conservation, non-crossing, & non-zero fills
+fn check_full_workload to void
+wk_gen 100000 0x4f4d454741323032
+wk_run 100000 1
+if ne eng_check_conserve 0
+g_die 12
+end
+if eq get mask_slab 133 0
+g_die 12
+end
+if eq get mask_slab 141 0
+g_die 12
+end
+end
+
+fn main to int
+check_sha_parity
+check_price_time
+check_delta_margin
+check_refusal_margin
+check_refusal_invalid
+check_tamper_refusal
+check_bft
+check_full_workload
+g_txt g_pass
+ob_flush
+ret 0
+end

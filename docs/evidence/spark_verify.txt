@@ -1,0 +1,30 @@
+=== GATE ===
+GATE_PASS checks=12 pass=12 fail=0
+=== LEAN ===
+Lean (version 4.36.0, aarch64-unknown-linux-gnu, commit 611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9, Release)
+'OmegaMatch.trade_conserves_cash' depends on axioms: [propext, Quot.sound]
+'OmegaMatch.trade_conserves_pos' depends on axioms: [propext, Quot.sound]
+'OmegaMatch.trade_conserves_deltaM' depends on axioms: [propext, Quot.sound]
+'OmegaMatch.trade_preserves_book_identity' depends on axioms: [propext, Quot.sound]
+'OmegaMatch.trade_conserves_total_equity' depends on axioms: [propext, Quot.sound]
+'OmegaMatch.aggressive_buy_fill_preserves_nonneg' depends on axioms: [propext, Classical.choice, Quot.sound]
+'OmegaMatch.passive_buy_fill_preserves_nonneg' depends on axioms: [propext, Classical.choice, Quot.sound]
+'OmegaMatch.buy_rest_preserves_nonneg' depends on axioms: [propext, Classical.choice, Quot.sound]
+'OmegaMatch.cancel_buy_preserves_nonneg' depends on axioms: [propext, Classical.choice, Quot.sound]
+'OmegaMatch.insert_bid_preserves_priority' depends on axioms: [propext, Classical.choice, Quot.sound]
+'OmegaMatch.rest_bid_preserves_noncrossing' depends on axioms: [propext]
+'OmegaMatch.rest_ask_preserves_noncrossing' depends on axioms: [propext]
+'OmegaMatch.heads_noncrossing_implies_all' depends on axioms: [propext, Classical.choice, Quot.sound]
+'OmegaMatch.neg_control_broken_mint_violates_cash' does not depend on any axioms
+'OmegaMatch.neg_control_unreserved_buy_violates_nonneg' depends on axioms: [propext, Quot.sound]
+'OmegaMatch.neg_control_crossing_book_violates_spread' depends on axioms: [propext, Quot.sound]
+=== BINARIES ===
+28fca13d44054e26f78c33d1753fd5c005d08e9144d95985c90bd75b60885072  <omega-mv>/seed/out/omc
+d1493267d0c2e5f574c0a5634e81e122b17322ac05f67b3b3a8034bc39097c5e  <omega-mv>/seed/ng/sha256.om
+6a163fcface5877e1e9e62afa2967c663dec901f5e9d0d70b95e9ad28cf7ddb8  omega_match_1
+6a163fcface5877e1e9e62afa2967c663dec901f5e9d0d70b95e9ad28cf7ddb8  omega_match_2
+d3f443908c68595a81eab07a644f67f3fc7ffb9fb0f548602ca94728c2d7124d  gate_bin
+003f180f9276247ee8f4cc93c48420a365b9e89d18b9be11c87fe4a1aa1df430  omega_match_c
+omega_match_1 46280
+gate_bin 53164
+omega_match_c 71512
