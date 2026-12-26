@@ -1,4 +1,4 @@
-note SPDX-License-Identifier: Apache-2.0
+note SPDX-License-Identifier: MIT
 note omega-match verification & negative/refusal gate
 note Compiled by concatenating:
 note   { printf 'om2\n'; cat ~/canon/omega-mv/seed/ng/sha256.om om/core.om om/gate_main.om; } | omc > gate

@@ -1,4 +1,4 @@
-note SPDX-License-Identifier: Apache-2.0
+note SPDX-License-Identifier: MIT
 note omega-match core library (pure seeded OM-2, zero floats, zero heap allocation)
 note Market #1: Fixed-Slab Integer-Tick Limit Order Book, Exact Algebraic Delta Margin,
 note Wire-Speed FIPS 180-4 SHA-256 Anti-Front-Running Proof Chain, and 3-of-4 BFT Replay.
@@ -1218,7 +1218,7 @@ end
 end
 ret best
 end
-note SPDX-License-Identifier: Apache-2.0
+note SPDX-License-Identifier: MIT
 note omega-match verification & negative/refusal gate
 note Compiled by concatenating:
 note   { printf 'om2\n'; cat ~/canon/omega-mv/seed/ng/sha256.om om/core.om om/gate_main.om; } | omc > gate

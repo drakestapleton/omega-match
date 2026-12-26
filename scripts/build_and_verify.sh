@@ -1,5 +1,5 @@
 #!/usr/bin/env sh
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: MIT
 # Reproducible build, 2x compile determinism, verification gate, parity, and Lean 4 check.
 # Usage:
 #   OMC=/path/to/omega-mv/seed/out/omc SHA256_OM=/path/to/omega-mv/seed/ng/sha256.om \

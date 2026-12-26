@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: MIT
 # Reference Python 3 Limit Order Book & Clearing Engine
 # Bit-for-bit identical workload, matching, clearing, conservation, and FIPS 180-4 SHA-256 chain
 # as om/core.om and bench/omega_match_c.c.

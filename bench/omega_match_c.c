@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: Apache-2.0
+// SPDX-License-Identifier: MIT
 // Reference C11 Limit Order Book & Clearing Engine (gcc -O3 -mcpu=native)
 // Bit-for-bit identical algorithm, workload, conservation checks, and FIPS 180-4 SHA-256 chain
 // as om/core.om for fair head-to-head benchmarking on DGX Spark Cortex-X925 (CPU 5).

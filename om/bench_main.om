@@ -1,4 +1,4 @@
-note SPDX-License-Identifier: Apache-2.0
+note SPDX-License-Identifier: MIT
 note omega-match CLI benchmark & determinism entry point (appended to om/core.om)
 
 text t_hdr "OMEGA_MATCH_V1 engine=om2_seeded\n"
